@@ -5,3 +5,7 @@ backend/bin/
 .DS_Store
 .dbx-dev/
 *.dbxp
+.env*
+.idea/
+.vscode/
+coverage/
