@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   release:
-    uses: t8y2/dbx/.github/workflows/plugin-release-reusable.yml@plugin-cli-v0.1.9
+    # 固定到 plugin-cli-v0.1.9 tag 对应的提交 SHA，避免可变 tag 的供应链风险
+    uses: t8y2/dbx/.github/workflows/plugin-release-reusable.yml@4a42a2bd295185b026144f50052421795447e47c
     with:
       release-tag: ${{ github.event.release.tag_name }}
       # ui/ 是静态单文件页面，无需构建
