@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 type fakeDBAPI struct {
@@ -301,5 +302,25 @@ func TestNewClientValidation(t *testing.T) {
 	}
 	if _, err := NewClient(Config{BaseURL: "https://x", Password: "p"}); err == nil {
 		t.Fatal("expected username error")
+	}
+}
+
+func TestCallTokenRedactsSecretFromTransportErrors(t *testing.T) {
+	client, err := NewClient(Config{
+		BaseURL:  "http://127.0.0.1:1",
+		Username: "tester",
+		Password: "secret",
+		Timeout:  2 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	_, _, callErr := client.CallToken(context.Background(), "app-1", "super-secret-value")
+	if callErr == nil {
+		t.Fatal("want transport error")
+	}
+	message := callErr.Error()
+	if strings.Contains(message, "super-secret-value") || strings.Contains(message, "secret=") {
+		t.Fatalf("transport error leaks secret: %s", message)
 	}
 }

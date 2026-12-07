@@ -41,6 +41,22 @@ func IsKind(err error, kind Kind) bool {
 	return errors.As(err, &apiErr) && apiErr.Kind == kind
 }
 
+// redactTransportError 去掉传输错误里的 URL 查询串（/token/generate 的 secret 在 query 中），
+// 避免凭证随错误信息进入 MCP 响应或日志。
+func redactTransportError(err error) string {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		target := urlErr.URL
+		if parsed, parseErr := url.Parse(target); parseErr == nil {
+			parsed.RawQuery = ""
+			parsed.Fragment = ""
+			target = parsed.String()
+		}
+		return fmt.Sprintf("%s %s: %v", urlErr.Op, target, urlErr.Err)
+	}
+	return err.Error()
+}
+
 func apiError(kind Kind, format string, args ...any) *APIError {
 	return &APIError{Kind: kind, Message: fmt.Sprintf(format, args...)}
 }
@@ -247,7 +263,7 @@ func (c *Client) send(ctx context.Context, method, target, formBody string, toke
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, 0, apiError(KindNetwork, "无法连接 DBAPI：%v", err)
+		return nil, 0, apiError(KindNetwork, "无法连接 DBAPI：%v", redactTransportError(err))
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
@@ -446,7 +462,7 @@ func (c *Client) CallToken(ctx context.Context, appID, secret string) (token str
 	req.URL.RawQuery = query.Encode()
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return "", 0, apiError(KindNetwork, "无法连接 DBAPI：%v", err)
+		return "", 0, apiError(KindNetwork, "无法连接 DBAPI：%v", redactTransportError(err))
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
@@ -482,7 +498,7 @@ func (c *Client) CallAPI(ctx context.Context, token, path string, bodyJSON strin
 	req.Header.Set("Authorization", token)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, apiError(KindNetwork, "无法连接 DBAPI：%v", err)
+		return nil, apiError(KindNetwork, "无法连接 DBAPI：%v", redactTransportError(err))
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))

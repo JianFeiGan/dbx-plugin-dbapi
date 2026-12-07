@@ -60,7 +60,9 @@ func mcpToolSpecs() []mcpToolSpec {
 		{
 			Name: mcpToolExecuteSQL,
 			Description: "在 DBAPI 指定数据源上试执行 SQL（只读闸门：仅单条 SELECT/SHOW/DESC/EXPLAIN/WITH）。" +
-				"支持 DBAPI 占位符 ${var} 与 #{var}，通过 params JSON 传值。用于核对接口 SQL 的结果或验证新 SQL。",
+				"${var} 文本占位符会先用 params 在本地渲染，再对渲染后的实际执行文本做只读校验；#{var} 作为绑定参数保留。" +
+				"params 必须是 JSON 对象文本，且必须覆盖 SQL 中所有 ${var}。" +
+				"用于核对接口 SQL 的结果或验证新 SQL。",
 			Schema: mcpSchema(map[string]any{
 				"datasourceId": mcpStringProp("数据源 ID，来自 list_datasources 或 get_api_detail。"),
 				"sql":          mcpStringProp("SQL 文本，可使用 ${var} / #{var} 占位符。"),

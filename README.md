@@ -40,7 +40,7 @@
 
 `get_api_detail` 支持按名称解析：AI 只知道 `queryDemoActionMetricsSumData` 时无需先查 ID。
 
-`execute_sql` 的只读闸门：只允许单条 `SELECT/SHOW/DESC/EXPLAIN/WITH`，拒绝 DML/DDL、多语句与 `FOR UPDATE` 等；DBAPI 占位符会先被替换为 `?` 再校验，避免 `${updateFields}` 这类变量名被误判。真正的边界仍是 DBAPI 数据源账号权限。
+`execute_sql` 的只读闸门：只允许单条 `SELECT/SHOW/DESC/EXPLAIN/WITH`，拒绝 DML/DDL、多语句、`SELECT … INTO` 与 `FOR UPDATE` 等。`${var}` 文本占位符会先用 params 在本地渲染，再对**渲染后的实际执行文本**做校验（params 必须覆盖全部 `${var}`，且必须是 JSON 对象）；`#{var}` 作为绑定参数保留，`#` 不作为注释处理，避免方言差异被利用。真正的边界仍是 DBAPI 数据源账号权限。
 
 ## 实测契约（测试环境，2026-11-30）
 
@@ -87,7 +87,7 @@ python3 scripts/probe-mcp.py --exe backend/bin/dbx-plugin-dbapi
 npx --yes @dbx-app/plugin-cli@0.1.9 package .
 ```
 
-`scripts/probe-mcp.py` 使用 fake DBAPI 覆盖 22 项检查：6 个只读工具、登录与版本解析、列表分页/搜索、按名解析详情、密码不外泄、写 SQL 拦截、模板 SQL 参数透传、调用侧 token 与 body 透传、未知工具拒绝、会话复用。
+`scripts/probe-mcp.py` 使用 fake DBAPI 覆盖 26 项检查：6 个只读工具、登录与版本解析、列表分页/搜索、按名解析详情、密码不外泄、写 SQL 拦截、模板 SQL 参数透传、调用侧 token 与 body 透传、未知工具拒绝、会话复用。
 
 ### 打包产物
 

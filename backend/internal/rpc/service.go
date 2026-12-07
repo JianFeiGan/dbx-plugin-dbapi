@@ -325,17 +325,20 @@ func (s *Service) executeSql(ctx context.Context, request Request) (any, *Error)
 	if sqlText == "" {
 		return nil, invalidParams("sql is required")
 	}
-	if checkErr := checkReadonlySQL(sqlText); checkErr != nil {
-		return nil, checkErr
-	}
 	params := strings.TrimSpace(request.Params)
 	if params == "" {
 		params = "{}"
 	}
-	if !json.Valid([]byte(params)) {
+	var paramsObject map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(params), &paramsObject); err != nil || paramsObject == nil {
 		return nil, invalidParams("params must be a JSON object")
 	}
-	rows, execErr := client.ExecuteSQL(ctx, datasourceID, sqlText, params)
+	// 先按 ${} 语义本地渲染，再校验渲染后的实际执行文本，最后执行渲染结果。
+	renderedSQL, checkErr := checkReadonlySQL(sqlText, params)
+	if checkErr != nil {
+		return nil, checkErr
+	}
+	rows, execErr := client.ExecuteSQL(ctx, datasourceID, renderedSQL, params)
 	if execErr != nil {
 		return nil, mapError(execErr)
 	}

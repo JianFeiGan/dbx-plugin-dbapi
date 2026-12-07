@@ -1,9 +1,11 @@
 package rpc
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -24,6 +26,7 @@ var (
 	}
 	// 只读语句里出现这些词一律视为写操作或会话级变更。
 	// use 不在此列：SELECT ... USE INDEX 是合法只读索引提示，而 USE 作为首关键字已被白名单挡住。
+	// into 也在此列：SELECT ... INTO 在部分方言里会建表或写变量/文件。
 	sqlWriteWords = map[string]struct{}{
 		"insert": {}, "update": {}, "delete": {}, "replace": {}, "merge": {},
 		"create": {}, "alter": {}, "drop": {}, "truncate": {}, "rename": {},
@@ -34,29 +37,88 @@ var (
 		"install": {}, "uninstall": {}, "optimize": {}, "repair": {},
 		"check": {}, "checksum": {},
 		"begin": {}, "commit": {}, "rollback": {}, "savepoint": {}, "release": {},
-		"outfile": {}, "dumpfile": {},
+		"outfile": {}, "dumpfile": {}, "into": {},
 	}
 )
 
-// validateReadOnlySQL 是 MCP 层的只读闸门：只放行单条 SELECT/SHOW/DESC/EXPLAIN/WITH，
-// 并拒绝锁读、写文件、DML/DDL 与会话变更。它不是数据库权限的替代品，
-// 真正的兜底仍是 Archery 账号自身的查询权限与审核规则。
-// checkReadonlySQL 是 DBAPI 试执行的只读闸门。DBAPI 的 SQL 模板混有
-// ${var} / #{var} 占位符与 MyBatis <if> 片段，先替换占位符再校验，
-// 避免变量名（如 ${updateFields}）被误判成写关键字。
-func checkReadonlySQL(sql string) *Error {
-	if err := validateReadOnlySQL(stripDBAPIPlaceholders(sql)); err != nil {
-		return invalidParams("只读校验未通过：" + err.Error())
+// checkReadonlySQL 是 DBAPI 试执行的只读闸门。DBAPI 的 ${var} 是服务端文本替换，
+// 因此这里先用同一份参数把 ${var} 渲染成实际执行的 SQL，再校验渲染结果，
+// 并把渲染后的 SQL 交给 ExecuteSQL（不再把模板发出去），保证"校验的"与"执行的"一致。
+// #{var} 是绑定参数（prepared statement），值不会改变 SQL 结构，校验时以占位符忽略。
+func checkReadonlySQL(sql, paramsJSON string) (string, *Error) {
+	rendered, renderErr := renderDBAPISQL(sql, paramsJSON)
+	if renderErr != nil {
+		return "", renderErr
 	}
-	return nil
+	if err := validateReadOnlySQL(stripBoundParams(rendered)); err != nil {
+		return "", invalidParams("只读校验未通过：" + err.Error())
+	}
+	return rendered, nil
 }
 
-var dbapiPlaceholderPattern = regexp.MustCompile(`\$\{[^}]*\}|#\{[^}]*\}`)
+var (
+	dbapiDollarPattern = regexp.MustCompile(`\$\{([^}]*)\}`)
+	dbapiBoundPattern  = regexp.MustCompile(`#\{[^}]*\}`)
+)
 
-func stripDBAPIPlaceholders(sql string) string {
-	return dbapiPlaceholderPattern.ReplaceAllString(sql, " ? ")
+// renderDBAPISQL 按 MyBatis ${} 语义做原文替换；缺参数、非标量参数或残留占位符一律拒绝。
+func renderDBAPISQL(sql, paramsJSON string) (string, *Error) {
+	if !dbapiDollarPattern.MatchString(sql) {
+		return sql, nil
+	}
+	var params map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(paramsJSON), &params); err != nil || params == nil {
+		return "", invalidParams("SQL 含 ${} 文本占位符时，params 必须是 JSON 对象")
+	}
+	var renderErr *Error
+	rendered := dbapiDollarPattern.ReplaceAllStringFunc(sql, func(token string) string {
+		if renderErr != nil {
+			return token
+		}
+		name := strings.TrimSpace(dbapiDollarPattern.FindStringSubmatch(token)[1])
+		raw, ok := params[name]
+		if !ok {
+			renderErr = invalidParams("缺少 ${" + name + "} 对应的参数")
+			return token
+		}
+		text, valueErr := placeholderText(raw)
+		if valueErr != nil {
+			renderErr = invalidParams("参数 ${" + name + "} 必须是字符串、数字或布尔值")
+			return token
+		}
+		return text
+	})
+	if renderErr != nil {
+		return "", renderErr
+	}
+	if dbapiDollarPattern.MatchString(rendered) {
+		return "", invalidParams("${} 占位符无法解析")
+	}
+	return rendered, nil
 }
 
+func placeholderText(raw json.RawMessage) (string, error) {
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		return text, nil
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "true" || trimmed == "false" {
+		return trimmed, nil
+	}
+	if _, err := strconv.ParseFloat(trimmed, 64); err == nil {
+		return trimmed, nil
+	}
+	return "", errors.New("unsupported placeholder value")
+}
+
+func stripBoundParams(sql string) string {
+	return dbapiBoundPattern.ReplaceAllString(sql, " ? ")
+}
+
+// validateReadOnlySQL 是只读闸门：只放行单条 SELECT/SHOW/DESC/EXPLAIN/WITH，
+// 并拒绝锁读、写文件、DML/DDL 与会话变更。它不是数据库权限的替代品，
+// 真正的兜底仍是 DBAPI 数据源账号自身的查询权限。
 func validateReadOnlySQL(sql string) error {
 	code, err := stripSQLNoise(sql)
 	if err != nil {
@@ -181,11 +243,6 @@ func stripSQLNoise(sql string) (string, error) {
 				return "", errors.New("SQL 标识符引号未闭合")
 			}
 		case c == '-' && i+1 < len(sql) && sql[i+1] == '-' && (i+2 >= len(sql) || isSQLSpace(sql[i+2])):
-			for i < len(sql) && sql[i] != '\n' {
-				i++
-			}
-			out.WriteByte(' ')
-		case c == '#':
 			for i < len(sql) && sql[i] != '\n' {
 				i++
 			}

@@ -299,17 +299,38 @@ def main():
             {
                 "datasourceId": "ds-1",
                 "sql": "SELECT ${selectFields} FROM t WHERE x = #{updateFields} LIMIT ${start},#{pageSize}",
-                "params": json.dumps({"pageSize": 10}),
+                "params": json.dumps({"selectFields": "id", "start": 0, "pageSize": 10}),
             },
         )
         checks.append(("templated SELECT accepted", not is_error(templated) and '"rowCount":1' in text_of(templated)))
         exec_form = FORMS.get("/apiConfig/sql/execute", {})
         checks.append(
             (
-                "execute_sql forwards datasource and params",
+                "execute_sql renders ${} locally and keeps #{} bindings",
                 exec_form.get("datasourceId") == "ds-1"
-                and exec_form.get("params") == json.dumps({"pageSize": 10}),
+                and exec_form.get("params") == json.dumps({"selectFields": "id", "start": 0, "pageSize": 10})
+                and exec_form.get("sql") == "SELECT id FROM t WHERE x = #{updateFields} LIMIT 0,#{pageSize}",
             )
+        )
+
+        before_rejected = FORMS.get("/apiConfig/sql/execute")
+        injected = mcp_call(
+            "execute_sql",
+            {
+                "datasourceId": "ds-1",
+                "sql": "select * from t where a = '${v}'",
+                "params": json.dumps({"v": "1'; drop table t; --"}),
+            },
+        )
+        checks.append(
+            ("template param injection rejected", is_error(injected) and "只读校验" in text_of(injected))
+        )
+        hash_sql = mcp_call("execute_sql", {"datasourceId": "ds-1", "sql": "select 1 # ; drop table t"})
+        checks.append(("hash comment cannot hide writes", is_error(hash_sql)))
+        into_sql = mcp_call("execute_sql", {"datasourceId": "ds-1", "sql": "select * into t2 from t"})
+        checks.append(("select into rejected", is_error(into_sql)))
+        checks.append(
+            ("rejected templates never reach DBAPI", FORMS.get("/apiConfig/sql/execute") == before_rejected)
         )
 
         called = mcp_call(

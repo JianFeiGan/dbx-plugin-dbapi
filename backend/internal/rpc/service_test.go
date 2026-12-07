@@ -80,7 +80,7 @@ func TestExecuteSqlRejectsWrites(t *testing.T) {
 func TestExecuteSqlAllowsTemplatedSelect(t *testing.T) {
 	service, fake := connectedService(t)
 	result, rpcErr := service.Handle(context.Background(), "dbapi/executeSql", json.RawMessage(
-		`{"connectionId":"conn-1","datasourceId":"ds-1","sql":"SELECT ${selectFields} FROM t WHERE x = #{updateFields} LIMIT ${start},#{pageSize}","params":"{\"pageSize\":10}"}`,
+		`{"connectionId":"conn-1","datasourceId":"ds-1","sql":"SELECT ${selectFields} FROM t WHERE x = #{updateFields} LIMIT ${start},#{pageSize}","params":"{\"selectFields\":\"id\",\"start\":0,\"pageSize\":10}"}`,
 	))
 	if rpcErr != nil {
 		t.Fatalf("executeSql: %+v", rpcErr)
@@ -91,8 +91,12 @@ func TestExecuteSqlAllowsTemplatedSelect(t *testing.T) {
 	fake.mu.Lock()
 	defer fake.mu.Unlock()
 	form := fake.forms["/apiConfig/sql/execute"]
-	if form.Get("datasourceId") != "ds-1" || form.Get("params") != `{"pageSize":10}` {
+	if form.Get("datasourceId") != "ds-1" || form.Get("params") != `{"selectFields":"id","start":0,"pageSize":10}` {
 		t.Fatalf("form = %v", form)
+	}
+	// 实际执行的必须是本地渲染后的 SQL（${} 已内联），#{ } 绑定参数保留给 DBAPI。
+	if got := form.Get("sql"); got != "SELECT id FROM t WHERE x = #{updateFields} LIMIT 0,#{pageSize}" {
+		t.Fatalf("executed sql = %q", got)
 	}
 }
 
