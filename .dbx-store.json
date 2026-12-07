@@ -1,0 +1,24 @@
+{
+  "name": "DBAPI Query (MCP)",
+  "description": "Connect DBX to a DBAPI admin console: browse and search data APIs, inspect their SQL and parameters, run read-only SQL, call data APIs, and expose read-only MCP tools to external AI clients.",
+  "icon": "assets/plugin.svg",
+  "tags": [
+    "dbapi",
+    "data-api",
+    "bigdata",
+    "sql",
+    "mcp"
+  ],
+  "permissions": [],
+  "source": "https://github.com/jianfeigan/tool_back",
+  "homepage": "https://github.com/jianfeigan/tool_back",
+  "license": "Apache-2.0",
+  "mcpTools": true,
+  "releaseNotes": "0.1.0: 首个版本，只读支持 DBAPI 接口列表/搜索、接口详情（SQL+参数）、分组、数据源、只读 SQL 试执行（限 SELECT/SHOW/DESC/EXPLAIN/WITH）与数据接口试调用；6 个 MCP 工具。",
+  "localizations": {
+    "zh-CN": {
+      "name": "DBAPI 查询 (MCP)",
+      "description": "在 DBX 内连接 DBAPI 大数据平台，浏览与检索数据接口、查看接口 SQL 与参数，试执行 SQL 与试调用接口，并通过只读 MCP 工具供外部 AI 使用。"
+    }
+  }
+}

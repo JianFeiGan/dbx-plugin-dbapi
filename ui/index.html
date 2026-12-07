@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBAPI 查询</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --panel:#fff; --line:#dfe3e8; --text:#1f2937; --muted:#6b7280; --accent:#2563eb; --danger:#b91c1c; --chip:#eef2f5; --ok:#15803d; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111827; --panel:#1f2937; --line:#374151; --text:#e5e7eb; --muted:#9ca3af; --accent:#60a5fa; --danger:#fca5a5; --chip:#263244; --ok:#4ade80; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:12px; padding:12px 18px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header h1 { font-size:16px; margin:0; }
+  header .muted { color:var(--muted); font-size:12px; }
+  main { padding:16px 18px 32px; max-width:1500px; margin:0 auto; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; margin-bottom:12px; }
+  .field { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+  select, input, textarea, button { font:inherit; color:inherit; background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 9px; }
+  input[type="text"] { min-width:180px; }
+  textarea { width:100%; min-height:120px; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; resize:vertical; }
+  button { cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .meta { display:flex; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-bottom:8px; min-height:18px; }
+  .pill { font-size:11px; color:var(--muted); border:1px solid var(--line); padding:1px 6px; border-radius:999px; white-space:nowrap; }
+  .pill.ok { color:var(--ok); border-color:var(--ok); }
+  .layout { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr); gap:14px; }
+  @media (max-width: 1050px) { .layout { grid-template-columns:1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px; min-height:240px; display:flex; flex-direction:column; min-width:0; }
+  .panel h2 { font-size:13px; margin:0 0 8px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; display:flex; align-items:center; gap:8px; }
+  .panel h2 .tiny { margin-left:auto; text-transform:none; letter-spacing:0; font-weight:400; }
+  .tiny { padding:2px 8px; font-size:11px; }
+  .tableWrap { overflow:auto; max-height:66vh; }
+  table { width:100%; border-collapse:collapse; font-size:12px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { position:sticky; top:0; background:var(--panel); color:var(--muted); font-weight:600; z-index:1; }
+  tbody tr { cursor:pointer; }
+  tbody tr:hover { background:var(--bg); }
+  tbody tr.active { outline:1px solid var(--accent); outline-offset:-1px; }
+  td.path { max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  td.note { max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--muted); }
+  pre { margin:0; padding:10px; background:var(--bg); border:1px solid var(--line); border-radius:6px; max-height:52vh; overflow:auto; font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap; word-break:break-word; }
+  .stack { display:flex; flex-direction:column; gap:10px; }
+  .sql-block { border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .sql-block-head { display:flex; align-items:center; gap:8px; padding:6px 9px; background:var(--bg); border-bottom:1px solid var(--line); font-size:11px; color:var(--muted); }
+  .sql-block-head .tiny { margin-left:auto; }
+  .status { margin-left:auto; font-size:12px; color:var(--muted); }
+  .status.error { color:var(--danger); }
+  .empty { color:var(--muted); padding:12px 4px; }
+  .hidden { display:none; }
+  .tabs { display:flex; gap:6px; padding:0 18px; background:var(--panel); border-bottom:1px solid var(--line); }
+  .tab { border:none; border-bottom:2px solid transparent; border-radius:0; background:transparent; padding:10px 6px; color:var(--muted); }
+  .tab.active { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+  .hint { color:var(--muted); font-size:12px; line-height:1.6; }
+</style>
+</head>
+<body>
+<header>
+  <h1>DBAPI 查询</h1>
+  <span class="muted" id="connectionName"></span>
+  <span class="status" id="status"></span>
+</header>
+<nav class="tabs">
+  <button class="tab active" data-view="apis">接口列表</button>
+  <button class="tab" data-view="sql">试执行 SQL</button>
+  <button class="tab" data-view="call">试调用接口</button>
+</nav>
+<main>
+  <section id="viewApis">
+    <div class="toolbar">
+      <label class="field">关键字
+        <input id="keyword" type="text" placeholder="接口名 / 路径 / 备注">
+      </label>
+      <label class="field">匹配字段
+        <select id="field">
+          <option value="name" selected>名称</option>
+          <option value="path">路径</option>
+          <option value="note">备注</option>
+        </select>
+      </label>
+      <label class="field">分组
+        <select id="groupId"><option value="">全部分组</option></select>
+      </label>
+      <button id="search" class="primary">搜索</button>
+      <button id="reload" title="重新加载分组与接口">刷新</button>
+    </div>
+    <div class="meta" id="listMeta"></div>
+    <div class="layout">
+      <div class="panel">
+        <div class="tableWrap">
+          <table>
+            <thead>
+              <tr><th>名称</th><th>路径</th><th>分组</th><th>状态</th><th>更新时间</th></tr>
+            </thead>
+            <tbody id="apiRows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>接口详情 <button class="tiny" id="copyDetail">复制</button></h2>
+        <div id="apiDetail" class="stack empty">选择左侧接口查看 SQL 与参数</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewSql" class="hidden">
+    <div class="toolbar">
+      <label class="field">数据源
+        <select id="datasource"><option value="">选择数据源</option></select>
+      </label>
+      <label class="field">条数上限
+        <select id="sqlLimit">
+          <option value="100" selected>100</option>
+          <option value="500">500</option>
+          <option value="2000">2000</option>
+        </select>
+      </label>
+      <button id="runSql" class="primary">执行</button>
+      <button id="sqlFromDetail" title="把详情中的主 SQL 带入编辑器">带入详情 SQL</button>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <h2>SQL</h2>
+        <textarea id="sqlText" spellcheck="false" placeholder="SELECT ${selectFields} FROM ... LIMIT ${start},#{pageSize}"></textarea>
+        <h2 style="margin-top:10px">占位符参数（JSON）</h2>
+        <textarea id="sqlParams" spellcheck="false" placeholder='{"start":0,"pageSize":100}'></textarea>
+        <div class="hint">只放行单条 SELECT / SHOW / DESC / EXPLAIN / WITH；${var} 与 #{var} 都会按参数替换。</div>
+      </div>
+      <div class="panel">
+        <h2>结果 <span class="tiny" id="sqlMeta"></span></h2>
+        <pre id="sqlResult" class="empty">尚未执行</pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewCall" class="hidden">
+    <div class="toolbar">
+      <label class="field" style="flex:1">接口路径
+        <input id="callPath" type="text" placeholder="demo/v1/queryDemoActionMetricsListData">
+      </label>
+      <button id="callFromDetail" title="把详情中的路径带入">带入详情接口</button>
+      <button id="runCall" class="primary">调用</button>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <h2>请求体（JSON）</h2>
+        <textarea id="callBody" spellcheck="false" placeholder='{"selectFields":"id","whereCondition":"1=1","start":0,"pageSize":10}'></textarea>
+        <div class="hint">调用凭证取连接配置里的 appid / secret，sidecar 内部换取 token，不写入浏览器存储。</div>
+      </div>
+      <div class="panel">
+        <h2>响应 <span class="tiny" id="callMeta"></span></h2>
+        <pre id="callResult" class="empty">尚未调用</pre>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+  const plugin = window.dbxPlugin;
+  const state = {
+    connectionId: "",
+    apis: [],
+    groups: [],
+    datasources: [],
+    detail: null,
+    selectedId: "",
+  };
+  const $ = (id) => document.getElementById(id);
+
+  function setStatus(text, isError = false) {
+    const el = $("status");
+    el.textContent = text || "";
+    el.classList.toggle("error", isError);
+  }
+
+  function normalizeError(error) {
+    const message = typeof error === "string" ? error : (error && error.message) || JSON.stringify(error || "unknown error");
+    return message.replace(/^[a-z_]+:\s*/, "");
+  }
+
+  async function invoke(method, params = {}, timeoutMs = 60000) {
+    if (!plugin) throw new Error("DBX 宿主桥不可用");
+    await plugin.ready;
+    return plugin.invoke(method, { connectionId: state.connectionId, ...params }, { timeoutMs });
+  }
+
+  function option(select, value, label) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = label;
+    select.appendChild(opt);
+  }
+
+  function fillSelect(select, values, placeholder, labelOf, valueOf) {
+    select.innerHTML = "";
+    option(select, "", placeholder);
+    for (const item of values) {
+      option(select, valueOf ? valueOf(item) : item, labelOf ? labelOf(item) : String(item));
+    }
+  }
+
+  function pretty(value) {
+    if (value === null || value === undefined) return "";
+    if (typeof value === "string") return value;
+    try { return JSON.stringify(value, null, 2); } catch { return String(value); }
+  }
+
+  function renderJson(el, value, emptyText) {
+    const text = pretty(value);
+    el.textContent = text || emptyText;
+    el.classList.toggle("empty", !text);
+  }
+
+  // ---------- 视图切换 ----------
+  function switchView(view) {
+    for (const tab of document.querySelectorAll(".tab")) {
+      tab.classList.toggle("active", tab.dataset.view === view);
+    }
+    $("viewApis").classList.toggle("hidden", view !== "apis");
+    $("viewSql").classList.toggle("hidden", view !== "sql");
+    $("viewCall").classList.toggle("hidden", view !== "call");
+  }
+
+  // ---------- 接口列表 ----------
+  function renderList(meta) {
+    const body = $("apiRows");
+    body.innerHTML = "";
+    if (!state.apis.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.className = "empty";
+      td.textContent = "没有匹配的接口";
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+    for (const api of state.apis) {
+      const tr = document.createElement("tr");
+      tr.classList.toggle("active", api.id === state.selectedId);
+      tr.onclick = () => selectApi(api.id);
+
+      const name = document.createElement("td");
+      name.textContent = api.name || api.id;
+      if (api.note) name.title = api.note;
+
+      const path = document.createElement("td");
+      path.className = "path";
+      path.textContent = "/api/" + (api.path || "");
+      path.title = path.textContent;
+
+      const group = document.createElement("td");
+      const groupInfo = state.groups.find((g) => g.id === api.groupId);
+      group.textContent = groupInfo ? groupInfo.name : api.groupId || "";
+
+      const status = document.createElement("td");
+      const pill = document.createElement("span");
+      pill.className = "pill" + (api.status === 1 ? " ok" : "");
+      pill.textContent = api.status === 1 ? "已上线" : "未上线";
+      status.appendChild(pill);
+
+      const updated = document.createElement("td");
+      updated.textContent = api.updateTime || api.createTime || "";
+
+      tr.append(name, path, group, status, updated);
+      body.appendChild(tr);
+    }
+    if (meta) $("listMeta").textContent = meta;
+  }
+
+  async function loadGroups() {
+    const result = await invoke("dbapi/groups");
+    state.groups = result.groups || [];
+    const select = $("groupId");
+    const current = select.value;
+    fillSelect(select, state.groups, "全部分组", (group) => group.name, (group) => group.id);
+    select.value = current;
+  }
+
+  async function loadApis() {
+    const keyword = $("keyword").value.trim();
+    const groupId = $("groupId").value;
+    const params = { limit: 200 };
+    if (keyword) {
+      params.keyword = keyword;
+      params.field = $("field").value;
+    }
+    if (groupId) params.groupId = groupId;
+    setStatus("加载接口…");
+    const result = await invoke("dbapi/apis", params);
+    state.apis = result.apis || [];
+    const total = result.total ?? state.apis.length;
+    renderList(`共 ${total} 个接口，当前显示 ${state.apis.length} 个`);
+    setStatus(`已加载 ${state.apis.length} / ${total}`);
+  }
+
+  function clearDetail() {
+    state.detail = null;
+    const el = $("apiDetail");
+    el.innerHTML = "";
+    el.classList.add("empty");
+    el.textContent = "选择左侧接口查看 SQL 与参数";
+  }
+
+  async function selectApi(id) {
+    state.selectedId = id;
+    renderList();
+    const el = $("apiDetail");
+    el.classList.remove("empty");
+    el.textContent = "加载中…";
+    try {
+      const result = await invoke("dbapi/apiDetail", { apiId: id });
+      state.detail = result.detail;
+      renderDetail();
+    } catch (error) {
+      el.textContent = normalizeError(error);
+    }
+  }
+
+  function renderDetail() {
+    const detail = state.detail;
+    const el = $("apiDetail");
+    el.innerHTML = "";
+    el.classList.remove("empty");
+    if (!detail) return;
+
+    const head = document.createElement("div");
+    head.className = "meta";
+    const groupInfo = state.groups.find((g) => g.id === detail.groupId);
+    const parts = [
+      `${detail.name || detail.id}`,
+      `/api/${detail.path || ""}`,
+      groupInfo ? groupInfo.name : detail.groupId || "",
+      detail.contentType || "",
+      detail.status === 1 ? "已上线" : "未上线",
+    ].filter(Boolean);
+    for (const part of parts) {
+      const pill = document.createElement("span");
+      pill.className = "pill";
+      pill.textContent = part;
+      head.appendChild(pill);
+    }
+    el.appendChild(head);
+
+    if (detail.note) {
+      const note = document.createElement("div");
+      note.className = "hint";
+      note.textContent = detail.note;
+      el.appendChild(note);
+    }
+
+    const datasource = document.createElement("div");
+    datasource.className = "hint";
+    datasource.textContent = `数据源：${detail.datasourceId || "—"}`;
+    el.appendChild(datasource);
+
+    const params = document.createElement("pre");
+    params.textContent = detail.params || "[]";
+    params.style.maxHeight = "120px";
+    const paramsTitle = document.createElement("div");
+    paramsTitle.className = "hint";
+    paramsTitle.textContent = "参数定义";
+    el.append(paramsTitle, params);
+
+    if (detail.jsonParam) {
+      const jsonTitle = document.createElement("div");
+      jsonTitle.className = "hint";
+      jsonTitle.textContent = "默认请求体";
+      const json = document.createElement("pre");
+      json.textContent = detail.jsonParam;
+      json.style.maxHeight = "120px";
+      el.append(jsonTitle, json);
+    }
+
+    const sqlList = detail.sqlList || [];
+    sqlList.forEach((item, index) => {
+      const block = document.createElement("div");
+      block.className = "sql-block";
+      const bar = document.createElement("div");
+      bar.className = "sql-block-head";
+      const label = document.createElement("span");
+      label.textContent = sqlList.length > 1 ? `SQL ${index + 1}` : "SQL";
+      const copy = document.createElement("button");
+      copy.className = "tiny";
+      copy.textContent = "复制";
+      copy.onclick = () => copyText(item.sqlText || "");
+      bar.append(label, copy);
+      const pre = document.createElement("pre");
+      pre.textContent = item.sqlText || "";
+      pre.style.maxHeight = "240px";
+      block.append(bar, pre);
+      el.appendChild(block);
+    });
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text || "");
+      setStatus("已复制");
+    } catch {
+      setStatus("复制失败，请手动选择", true);
+    }
+  }
+
+  // ---------- 试执行 SQL ----------
+  async function loadDatasources() {
+    const result = await invoke("dbapi/datasources");
+    state.datasources = result.datasources || [];
+    fillSelect($("datasource"), state.datasources, "选择数据源", (ds) => `${ds.name}（${ds.type || ""}）`, (ds) => ds.id);
+  }
+
+  async function runSql() {
+    const datasourceId = $("datasource").value;
+    const sql = $("sqlText").value.trim();
+    const params = $("sqlParams").value.trim() || "{}";
+    if (!datasourceId) { setStatus("请选择数据源", true); return; }
+    if (!sql) { setStatus("请输入 SQL", true); return; }
+    setStatus("执行中…");
+    $("sqlMeta").textContent = "";
+    try {
+      const result = await invoke("dbapi/executeSql", { datasourceId, sql, params }, 180000);
+      renderJson($("sqlResult"), result.rows, "（空结果）");
+      $("sqlMeta").textContent = `${result.rowCount ?? (result.rows || []).length} 行`;
+      setStatus("执行完成");
+    } catch (error) {
+      $("sqlResult").textContent = normalizeError(error);
+      $("sqlResult").classList.remove("empty");
+      setStatus("执行失败", true);
+    }
+  }
+
+  // ---------- 试调用接口 ----------
+  async function runCall() {
+    const path = $("callPath").value.trim();
+    if (!path) { setStatus("请输入接口路径", true); return; }
+    const bodyText = $("callBody").value.trim() || "{}";
+    let body;
+    try { body = JSON.parse(bodyText); } catch { setStatus("请求体不是合法 JSON", true); return; }
+    setStatus("调用中…");
+    $("callMeta").textContent = "";
+    try {
+      const result = await invoke("dbapi/callApi", { path, body }, 180000);
+      renderJson($("callResult"), result.data, "（空响应）");
+      const data = result.data;
+      const count = data && Array.isArray(data.list) ? data.list.length : "";
+      $("callMeta").textContent = count !== "" ? `${count} 条` : "";
+      setStatus("调用成功");
+    } catch (error) {
+      $("callResult").textContent = normalizeError(error);
+      $("callResult").classList.remove("empty");
+      setStatus("调用失败", true);
+    }
+  }
+
+  function bringDetailSql() {
+    const detail = state.detail;
+    if (!detail) { setStatus("先在接口列表选择接口", true); return; }
+    const first = (detail.sqlList || [])[0];
+    if (first) $("sqlText").value = first.sqlText || "";
+    if (detail.datasourceId) $("datasource").value = detail.datasourceId;
+    if (detail.jsonParam && !$("sqlParams").value.trim()) $("sqlParams").value = detail.jsonParam;
+    switchView("sql");
+    setStatus("已带入接口 SQL");
+  }
+
+  function bringDetailCall() {
+    const detail = state.detail;
+    if (!detail) { setStatus("先在接口列表选择接口", true); return; }
+    $("callPath").value = detail.path || "";
+    if (detail.jsonParam && !$("callBody").value.trim()) $("callBody").value = detail.jsonParam;
+    switchView("call");
+    setStatus("已带入接口路径");
+  }
+
+  // ---------- 启动 ----------
+  async function bootstrap() {
+    state.connectionId = (plugin.context && plugin.context.connectionId) || "";
+    $("connectionName").textContent = (plugin.context && plugin.context.connectionName) || "";
+    for (const tab of document.querySelectorAll(".tab")) {
+      tab.onclick = () => switchView(tab.dataset.view);
+    }
+    $("search").onclick = () => loadApis().catch((error) => setStatus(normalizeError(error), true));
+    $("reload").onclick = () => Promise.all([loadGroups(), loadApis()]).catch((error) => setStatus(normalizeError(error), true));
+    $("keyword").onkeydown = (event) => { if (event.key === "Enter") $("search").click(); };
+    $("copyDetail").onclick = () => copyText(pretty(state.detail));
+    $("runSql").onclick = runSql;
+    $("runCall").onclick = runCall;
+    $("sqlFromDetail").onclick = bringDetailSql;
+    $("callFromDetail").onclick = bringDetailCall;
+
+    try {
+      await Promise.all([loadGroups(), loadApis(), loadDatasources()]);
+    } catch (error) {
+      setStatus(normalizeError(error), true);
+    }
+  }
+
+  bootstrap();
+</script>
+</body>
+</html>

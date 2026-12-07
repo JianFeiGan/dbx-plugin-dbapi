@@ -1,0 +1,7 @@
+node_modules/
+dist/
+backend/bin/
+*.log
+.DS_Store
+.dbx-dev/
+*.dbxp
