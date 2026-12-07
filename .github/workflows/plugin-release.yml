@@ -1,0 +1,28 @@
+name: Release DBX plugin
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    uses: t8y2/dbx/.github/workflows/plugin-release-reusable.yml@plugin-cli-v0.1.9
+    with:
+      release-tag: ${{ github.event.release.tag_name }}
+      # ui/ 是静态单文件页面，无需构建
+      package-command: dbx-plugin package .
+      package-path: dist/*.dbxp
+      metadata-path: dist/*.artifact.json
+      plugin-cli-version: 0.1.9
+      # Go sidecar 是纯 Go（CGO_ENABLED=0），可交叉编译
+      build-matrix: >-
+        {"include":[
+          {"runner":"windows-2022","target":"windows-x64"},
+          {"runner":"macos-15-intel","target":"darwin-x64"},
+          {"runner":"macos-15","target":"darwin-arm64"},
+          {"runner":"ubuntu-24.04","target":"linux-x64"},
+          {"runner":"ubuntu-24.04-arm","target":"linux-arm64"}
+        ]}

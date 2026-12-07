@@ -4,7 +4,7 @@
 
 - 插件 ID：`io.github.jianfeigan.dbapi`
 - 连接类型：`dbapi-mcp`
-- 版本：`0.1.0`
+- 版本：`0.1.1`
 - 形态：Go sidecar + 单文件静态工作台
 - 许可证：Apache-2.0
 
@@ -91,11 +91,9 @@ npx --yes @dbx-app/plugin-cli@0.1.9 package .
 
 ### 打包产物
 
-- 路径：`dist/io.github.jianfeigan.dbapi-0.1.0-darwin-arm64.dbxp`
-- 大小：`5,687,111` 字节
-- SHA256：`0f1478e6fdc8cea4e71ec402bd4803d1784c883b75e124c19d272ff986f1ece7`
+发布由 GitHub Release 触发（`.github/workflows/plugin-release.yml` 调用官方 reusable workflow），自动为 5 个平台构建未签名 `.dbxp` 与 `artifact.json`，见 [Releases](https://github.com/JianFeiGan/dbx-plugin-dbapi/releases)。
 
-安装：DBX 插件中心 → 设置 → 允许未签名开发包 → 从文件安装上述 `.dbxp`。
+安装：DBX 插件中心 → 设置 → 允许未签名开发包 → 从文件安装对应 `.dbxp`。
 
 ### 真实联调
 

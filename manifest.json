@@ -3,11 +3,11 @@
   "manifest_version": 1,
   "id": "io.github.jianfeigan.dbapi",
   "name": "DBAPI 查询 (MCP)",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "jianfeigan",
   "description": "在 DBX 内浏览与检索 DBAPI 大数据平台接口，查看接口 SQL 与参数，试执行 SQL、试调用数据接口，并通过只读 MCP 工具供外部 AI 使用。",
-  "source": "https://github.com/jianfeigan/tool_back",
-  "homepage": "https://github.com/jianfeigan/tool_back",
+  "source": "https://github.com/JianFeiGan/dbx-plugin-dbapi",
+  "homepage": "https://github.com/JianFeiGan/dbx-plugin-dbapi",
   "icon": "assets/plugin.svg",
   "engines": {
     "dbx": ">=0.6.43",
@@ -94,7 +94,11 @@
         }
       ],
       "workbench": "io.github.jianfeigan.dbapi.workbench",
-      "capabilities": ["test", "connect", "disconnect"]
+      "capabilities": [
+        "test",
+        "connect",
+        "disconnect"
+      ]
     },
     {
       "type": "workbench",
@@ -109,15 +113,36 @@
       "description": "DBAPI 只读工具：接口列表/详情（含 SQL）、分组、数据源、只读 SQL 试执行、数据接口试调用。同时提供给 DBX 内置 AI 与外部 dbx MCP。",
       "external_tools": true,
       "toolsets": [
-        { "id": "query", "title": "DBAPI 查询" }
+        {
+          "id": "query",
+          "title": "DBAPI 查询"
+        }
       ],
       "tools": {
-        "list_apis": { "toolset": "query", "access": "read" },
-        "get_api_detail": { "toolset": "query", "access": "read" },
-        "list_groups": { "toolset": "query", "access": "read" },
-        "list_datasources": { "toolset": "query", "access": "read" },
-        "execute_sql": { "toolset": "query", "access": "read" },
-        "call_api": { "toolset": "query", "access": "read" }
+        "list_apis": {
+          "toolset": "query",
+          "access": "read"
+        },
+        "get_api_detail": {
+          "toolset": "query",
+          "access": "read"
+        },
+        "list_groups": {
+          "toolset": "query",
+          "access": "read"
+        },
+        "list_datasources": {
+          "toolset": "query",
+          "access": "read"
+        },
+        "execute_sql": {
+          "toolset": "query",
+          "access": "read"
+        },
+        "call_api": {
+          "toolset": "query",
+          "access": "read"
+        }
       }
     }
   ],
@@ -130,14 +155,30 @@
           "label": "DBAPI 查询 (MCP) 连接",
           "description": "连接 DBAPI 大数据平台管理台（只读浏览）。使用管理台账号登录；可选填写调用侧 appid/secret 以支持试调用数据接口。凭证仅保存在本机 sidecar 内存中。",
           "fields": {
-            "display_name": { "label": "连接名称" },
-            "base_url": { "label": "DBAPI 管理台地址" },
-            "username": { "label": "用户名" },
-            "password": { "label": "密码" },
-            "app_id": { "label": "调用 appid（可选）" },
-            "app_secret": { "label": "调用 secret（可选）" },
-            "timeout_secs": { "label": "请求超时（秒）" },
-            "insecure_skip_verify": { "label": "跳过 TLS 证书校验" }
+            "display_name": {
+              "label": "连接名称"
+            },
+            "base_url": {
+              "label": "DBAPI 管理台地址"
+            },
+            "username": {
+              "label": "用户名"
+            },
+            "password": {
+              "label": "密码"
+            },
+            "app_id": {
+              "label": "调用 appid（可选）"
+            },
+            "app_secret": {
+              "label": "调用 secret（可选）"
+            },
+            "timeout_secs": {
+              "label": "请求超时（秒）"
+            },
+            "insecure_skip_verify": {
+              "label": "跳过 TLS 证书校验"
+            }
           }
         },
         "io.github.jianfeigan.dbapi.workbench": {
@@ -154,14 +195,30 @@
           "label": "DBAPI Query (MCP) Connection",
           "description": "Connect to a DBAPI admin console (read-only browsing). Sign in with the console account; optionally set calling-side appid/secret for API calls. Credentials stay in local sidecar memory.",
           "fields": {
-            "display_name": { "label": "Connection name" },
-            "base_url": { "label": "DBAPI console URL" },
-            "username": { "label": "Username" },
-            "password": { "label": "Password" },
-            "app_id": { "label": "App id (optional)" },
-            "app_secret": { "label": "App secret (optional)" },
-            "timeout_secs": { "label": "Request timeout (seconds)" },
-            "insecure_skip_verify": { "label": "Skip TLS verification" }
+            "display_name": {
+              "label": "Connection name"
+            },
+            "base_url": {
+              "label": "DBAPI console URL"
+            },
+            "username": {
+              "label": "Username"
+            },
+            "password": {
+              "label": "Password"
+            },
+            "app_id": {
+              "label": "App id (optional)"
+            },
+            "app_secret": {
+              "label": "App secret (optional)"
+            },
+            "timeout_secs": {
+              "label": "Request timeout (seconds)"
+            },
+            "insecure_skip_verify": {
+              "label": "Skip TLS verification"
+            }
           }
         },
         "io.github.jianfeigan.dbapi.workbench": {
