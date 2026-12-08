@@ -9,11 +9,13 @@
     "sql",
     "mcp"
   ],
-  "permissions": [],
+  "permissions": [
+    "host.workbench"
+  ],
   "source": "https://github.com/JianFeiGan/dbx-plugin-dbapi",
   "homepage": "https://github.com/JianFeiGan/dbx-plugin-dbapi",
   "license": "Apache-2.0",
-  "releaseNotes": "0.1.1: the read-only gate now validates the rendered SQL (template ${} values are substituted locally first), blocks #-hidden statements and SELECT ... INTO, and redacts credentials from transport error messages; pre-release cleanup of internal endpoints/identifiers. 0.1.0: 首个版本，只读支持 DBAPI 接口列表/搜索、接口详情（SQL+参数）、分组、数据源、只读 SQL 试执行（限 SELECT/SHOW/DESC/EXPLAIN/WITH）与数据接口试调用；6 个 MCP 工具。",
+  "releaseNotes": "0.1.2: 商店元数据修复（移除不受支持的 mcpTools 字段，权限对齐 manifest），无功能变更。 0.1.1: the read-only gate now validates the rendered SQL (template ${} values are substituted locally first), blocks #-hidden statements and SELECT ... INTO, and redacts credentials from transport error messages; pre-release cleanup of internal endpoints/identifiers. 0.1.0: 首个版本，只读支持 DBAPI 接口列表/搜索、接口详情（SQL+参数）、分组、数据源、只读 SQL 试执行（限 SELECT/SHOW/DESC/EXPLAIN/WITH）与数据接口试调用；6 个 MCP 工具。",
   "localizations": {
     "zh-CN": {
       "name": "DBAPI 查询 (MCP)",

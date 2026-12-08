@@ -4,7 +4,7 @@
 
 - 插件 ID：`io.github.jianfeigan.dbapi`
 - 连接类型：`dbapi-mcp`
-- 版本：`0.1.1`
+- 版本：`0.1.2`
 - 形态：Go sidecar + 单文件静态工作台
 - 许可证：Apache-2.0
 

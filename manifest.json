@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.jianfeigan.dbapi",
   "name": "DBAPI 查询 (MCP)",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "jianfeigan",
   "description": "在 DBX 内浏览与检索 DBAPI 大数据平台接口，查看接口 SQL 与参数，试执行 SQL、试调用数据接口，并通过只读 MCP 工具供外部 AI 使用。",
   "source": "https://github.com/JianFeiGan/dbx-plugin-dbapi",
